@@ -1,3 +1,4 @@
+import spaceBackdrop from './assets/images/geeko_space_backdrop_1796556964984.jpg';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -7,18 +8,18 @@ import { useState } from 'react';
 import { BugDossierView } from './components/BugDossierView';
 import { DocsAndMobileView } from './components/DocsAndMobileView';
 import { GalagaArena } from './components/GalagaArena';
-import { GameLogo, SPACE_BACKDROP_SRC } from './components/GameLogo';
+import { GameLogo } from './components/GameLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { ScoreDashboard } from './components/ScoreDashboard';
-import { loadScores, resetScoresToDefault, saveScoreEntry } from './game/scoring';
-import type { KillsByType, ScoreEntry } from './game/types';
+import { clearScoreboard, loadScoreboard, saveScoreEntry } from './game/scoring';
+import type { KillsByType } from './game/types';
 
 type AppTab = 'play' | 'scores' | 'dossier' | 'docs';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('play');
-  const [scores, setScores] = useState<ScoreEntry[]>(() => loadScores());
+  const [{ scores, lifetimeKills }, setScoreboard] = useState(() => loadScoreboard());
   const [highlightScoreId, setHighlightScoreId] = useState<string | null>(null);
   const [backdropFailed, setBackdropFailed] = useState(false);
 
@@ -35,15 +36,17 @@ export default function App() {
     durationSeconds: number;
   }) => {
     const result = saveScoreEntry(payload);
-    setScores(result.scores);
+    if (!result.persisted) return null;
+    setScoreboard({ scores: result.scores, lifetimeKills: result.lifetimeKills });
     setHighlightScoreId(result.entry.id);
     return { rank: result.rank, id: result.entry.id };
   };
 
   const handleResetScores = () => {
-    const defaults = resetScoresToDefault();
-    setScores(defaults);
+    if (!clearScoreboard()) return false;
+    setScoreboard(loadScoreboard());
     setHighlightScoreId(null);
+    return true;
   };
 
   const navItems: Array<{ id: AppTab; label: string; shortLabel: string }> = [
@@ -68,7 +71,7 @@ export default function App() {
       >
         {!backdropFailed && (
           <img
-            src={SPACE_BACKDROP_SRC}
+            src={spaceBackdrop}
             alt=""
             referrerPolicy="no-referrer"
             onError={() => setBackdropFailed(true)}
@@ -151,6 +154,7 @@ export default function App() {
         {activeTab === 'scores' && (
           <ScoreDashboard
             scores={scores}
+            lifetimeKills={lifetimeKills}
             onResetScores={handleResetScores}
             onPlayNow={() => setActiveTab('play')}
             highlightId={highlightScoreId}

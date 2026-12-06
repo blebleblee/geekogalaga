@@ -1,51 +1,54 @@
 # Geeko Galaga
 
-A retro arcade Galaga clone starring a SUSE-inspired **Geeko Starfighter** defending the cluster against invading Kubernetes and cloud-native product bugs.
+Pilot a Geeko starfighter through waves of Kubernetes and cloud-native bugs in a retro browser arcade shooter. Dodge diving enemies, collect power-ups, and take on a Longhorn raid boss every third stage.
 
-## Enemy Hierarchy
+![Geeko Galaga arcade artwork](src/assets/images/geeko_galaga_emblem_1796556965168.jpg)
 
-| Tier | Product Bug | Base HP / Shield | Formation / Diving Pts | Behavior |
-| :--- | :--- | :--- | :--- | :--- |
-| **Scout (Easiest & Smallest)** | **K3s** | 1 HP | 100 / 200 | Compact edge-cluster micro-bug; agile curved dives |
-| **Scout (Small)** | **RKE2** | 1 HP | 150 / 300 | Hardened scout dropping glitch darts |
-| **Heavy (Dangerous)** | **Rancher** | 2 HP | 350 / 600 | Multi-cluster steer-head firing twin parallel bolts |
-| **Heavy (Dangerous)** | **Harvester** | 3 HP | 450 / 750 | Armored HCI bug firing 3-way fan spreads |
-| **Heavy (Dangerous)** | **Observability** | 3 HP | 500 / 850 | All-seeing telemetry bug firing player-aimed beams |
-| **Heavy (Dangerous)** | **NeuVector** | 3 HP + 2 Shield | 600 / 1,000 | Zero-trust shielded bug firing 3-way diamond bursts |
-| **Apex Boss (The Worst)** | **Longhorn** | 8+ HP + 3+ Shield (26+ HP on Boss Raid waves) | 1,500 / 3,000+ | Tractor beam capture, 5-way horn volleys, and shootable volume mines |
+## Play locally
 
-### Dual Geeko Rescue Mechanic
-Just like classic Galaga, a **Longhorn** commander can descend and project a **Tractor Beam**. If your Geeko is captured, launch your next ship and destroy that specific Longhorn—your captured Geeko is rescued and docks beside you, unlocking **Dual Geeko Twin-Fighter Mode** (+1,000 bonus points and quad-cannon fire).
-
-## Controls
-
-- **Desktop**: `Arrow Left / Right` or `A / D` to steer · `Space / Z / Arrow Up` to fire · `P / Esc` to pause · `M` to mute.
-- **iPhone & Android**: Touch-drag directly on the arena (auto-fires while steering) or use the bottom arcade controls (`Left`, `Right`, `Auto`, `Fire`).
-
-## Score Dashboard
-
-Scores are persisted locally in browser storage (`geeko_galaga_scores_v1`) so they work offline on desktop, iPhone, and Android. The **Scores** tab includes:
-- Personal best and arcade record KPIs
-- Sortable leaderboard (Score, Wave, Accuracy, Longhorns Defeated)
-- Lifetime personal kill count broken down by all 7 product logos
-- JSON export and safe inline board reset
-
-## Local Development & Testing
+Use Node.js 22.12 or later and Bun.
 
 ```bash
-npm install
-npm run dev       # Start local dev server on http://localhost:3000
-npm test          # Run automated engine & scoring test suite
-npm run lint      # TypeScript static typecheck
-npm run build     # Production web + PWA service worker build
+bun install --frozen-lockfile
+bun run dev
 ```
 
-## Mobile Local Installation (iPhone & Android)
+Open [localhost:3000](http://localhost:3000) and select **Start Game**.
 
-See [`docs/MOBILE_BUILDS.md`](docs/MOBILE_BUILDS.md) for:
-1. **Instant Offline Install (PWA)** on iPhone (Safari → Add to Home Screen) and Android (Chrome → Install App).
-2. **Native Local Builds** using Capacitor (`npm run mobile:android` for `.apk`, `npm run mobile:ios` for Xcode local deployment).
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Steer | ← / → or A / D | Drag across the arena or use the on-screen arrows |
+| Fire | Space, Z, or ↑ | Drag to fire while steering, or use Fire or Auto |
+| Pause or resume | P or Esc | Tap the pause or resume button |
+| Toggle sound | M | Tap the sound button |
 
-## Audit & Adversarial Review
+Use the gamepad button to show the touch controls. If a Longhorn captures your ship, destroy that commander with your next ship to rescue it. The two ships dock together for quad-cannon fire and a 1,000-point bonus.
 
-See [`docs/AUDIT_REPORT.md`](docs/AUDIT_REPORT.md) for the complete 4-reviewer + 4-attacker audit log and verified fixes.
+### Enemies
+
+| Enemy | Base HP / shield | Formation / diving points | Attack |
+| --- | --- | --- | --- |
+| K3s | 1 | 100 / 200 | Curved dives |
+| RKE2 | 1 | 150 / 300 | Glitch darts |
+| Rancher | 2 | 350 / 600 | Parallel bolts |
+| Harvester | 3 | 450 / 750 | Three-way spread |
+| Observability | 3 | 500 / 850 | Aimed beams |
+| NeuVector | 3 / 2 | 600 / 1,000 | Diamond bursts |
+| Longhorn | 8+ / 3+ (26+ HP on raid stages) | 1,500 / 3,000+ | Tractor beam, volleys, and shootable mines |
+
+## Scores and offline play
+
+Save a run with your callsign to record your eliminations and compete for a spot in the local Top 15. The Scores tab shows your personal best, cumulative kills by enemy, and a sortable leaderboard. You can export the leaderboard and kill totals as JSON or reset them from the dashboard. Each browser profile keeps its own scores.
+
+To install the web app, open the deployed game online first. On iPhone or iPad, use Safari’s **Share → Add to Home Screen**. On Android, use **Install App** in Chrome when available. See the [mobile build guide](docs/MOBILE_BUILDS.md) for offline installation and native Android and iOS builds.
+
+## Develop and verify
+
+```bash
+bun test                  # Engine, scoring, and PWA icon tests
+bun run lint              # TypeScript checks
+bun run build             # Production bundle and service worker in dist/
+bun run preview           # Serve the production build locally
+```
+
+The game simulation, enemy catalog, rendering, and scoring live in [src/game](src/game/). The React arena, dashboard, and install controls live in [src/components](src/components/). See the [audit report](docs/AUDIT_REPORT.md) for earlier findings and fixes.

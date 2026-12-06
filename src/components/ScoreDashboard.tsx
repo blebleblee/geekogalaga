@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Download, RotateCcw } from 'lucide-react';
 import { ENEMY_CATALOG, ENEMY_ORDER } from '../game/catalog';
-import { aggregateLifetimeKills } from '../game/scoring';
-import type { ScoreEntry } from '../game/types';
+import type { KillsByType, ScoreEntry } from '../game/types';
 import { ProductLogoSvg } from './ProductLogoSvg';
 
 interface ScoreDashboardProps {
   scores: ScoreEntry[];
-  onResetScores: () => void;
+  lifetimeKills: KillsByType;
+  onResetScores: () => boolean;
   onPlayNow: () => void;
   highlightId?: string | null;
 }
@@ -16,6 +16,7 @@ type SortField = 'score' | 'wave' | 'accuracy' | 'longhornsDefeated';
 
 export const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
   scores,
+  lifetimeKills,
   onResetScores,
   onPlayNow,
   highlightId = null,
@@ -24,6 +25,7 @@ export const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
   const [sortAsc, setSortAsc] = useState(false);
   const [filterMode, setFilterMode] = useState<'all' | 'personal'>('all');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [resetFailed, setResetFailed] = useState(false);
 
   const personalScores = useMemo(
     () => scores.filter((s) => !s.isSeeded),
@@ -41,8 +43,7 @@ export const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
   const topScore = scores[0]?.score ?? 0;
   const personalBest = personalScores.reduce((max, s) => Math.max(max, s.score), 0);
   const highestWave = scores.reduce((max, s) => Math.max(max, s.wave), 0);
-  const totalLonghorns = personalScores.reduce((sum, s) => sum + s.longhornsDefeated, 0);
-  const lifetimeKills = useMemo(() => aggregateLifetimeKills(scores), [scores]);
+  const totalLonghorns = lifetimeKills.longhorn;
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -59,6 +60,7 @@ export const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
         exportedAt: new Date().toISOString(),
         game: 'Geeko Galaga',
         scores,
+        lifetimeKills,
       },
       null,
       2,
@@ -118,8 +120,9 @@ export const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onResetScores();
-                  setConfirmReset(false);
+                  const reset = onResetScores();
+                  setResetFailed(!reset);
+                  if (reset) setConfirmReset(false);
                 }}
                 className="border border-red-300 bg-red-600 px-2.5 py-1 font-bold text-white hover:bg-red-500 whitespace-nowrap cursor-pointer"
               >
@@ -127,7 +130,10 @@ export const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmReset(false)}
+                onClick={() => {
+                  setConfirmReset(false);
+                  setResetFailed(false);
+                }}
                 className="px-2 py-1 text-[#C2D6CD] hover:text-white whitespace-nowrap cursor-pointer"
               >
                 Cancel
@@ -136,6 +142,8 @@ export const ScoreDashboard: React.FC<ScoreDashboardProps> = ({
           )}
         </div>
       </div>
+
+      {resetFailed && <p role="alert" className="mt-2 text-sm text-red-300">Could not reset the board. Try again.</p>}
 
       {/* 4-column Retro Arcade KPI strip */}
       <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">

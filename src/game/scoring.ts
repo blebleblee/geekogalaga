@@ -173,28 +173,41 @@ export function sortScores(entries: ScoreEntry[]): ScoreEntry[] {
   });
 }
 
-export function loadScores(storage: StorageLike | null = getDefaultStorage()): ScoreEntry[] {
-  if (!storage) return sortScores(SEEDED_SCORES);
+export function loadScoreboard(storage: StorageLike | null = getDefaultStorage()): {
+  scores: ScoreEntry[];
+  lifetimeKills: KillsByType;
+} {
+  const defaults = { scores: sortScores(SEEDED_SCORES), lifetimeKills: createEmptyKills() };
   try {
-    const raw = storage.getItem(SCORE_STORAGE_KEY);
-    if (!raw) return sortScores(SEEDED_SCORES);
+    const raw = storage?.getItem(SCORE_STORAGE_KEY);
+    if (!raw) return defaults;
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return sortScores(SEEDED_SCORES);
-    const valid = parsed
+    const record = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null;
+    const entries = Array.isArray(parsed) ? parsed : record?.scores;
+    if (!Array.isArray(entries)) return defaults;
+    const valid = entries
       .map(normalizeEntry)
       .filter((entry): entry is ScoreEntry => entry !== null);
-    if (valid.length === 0) return sortScores(SEEDED_SCORES);
-    return sortScores(valid).slice(0, MAX_SCORE_ENTRIES);
+    return {
+      scores: valid.length ? sortScores(valid).slice(0, MAX_SCORE_ENTRIES) : defaults.scores,
+      lifetimeKills: isValidKills(record?.lifetimeKills)
+        ? record.lifetimeKills
+        : aggregateLifetimeKills(valid),
+    };
   } catch {
-    return sortScores(SEEDED_SCORES);
+    return defaults;
   }
+}
+
+export function loadScores(storage: StorageLike | null = getDefaultStorage()): ScoreEntry[] {
+  return loadScoreboard(storage).scores;
 }
 
 export function saveScoreEntry(
   input: Omit<ScoreEntry, 'id' | 'dateIso' | 'callsign' | 'isSeeded'> & { callsign: string },
   storage: StorageLike | null = getDefaultStorage(),
-): { entry: ScoreEntry; scores: ScoreEntry[]; rank: number | null } {
-  const existing = loadScores(storage);
+): { entry: ScoreEntry; scores: ScoreEntry[]; rank: number | null; lifetimeKills: KillsByType; persisted: boolean } {
+  const existing = loadScoreboard(storage);
   const entry: ScoreEntry = {
     id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     callsign: sanitizeCallsign(input.callsign),
@@ -209,30 +222,38 @@ export function saveScoreEntry(
     isSeeded: false,
   };
 
-  const merged = sortScores([...existing, entry]).slice(0, MAX_SCORE_ENTRIES);
-  const idx = merged.findIndex((item) => item.id === entry.id);
+  const scores = sortScores([...existing.scores, entry]).slice(0, MAX_SCORE_ENTRIES);
+  const idx = scores.findIndex((item) => item.id === entry.id);
   const rank = idx >= 0 ? idx + 1 : null;
+  const lifetimeKills = { ...existing.lifetimeKills };
+  for (const key of Object.keys(lifetimeKills) as Array<keyof KillsByType>) {
+    lifetimeKills[key] += entry.killsByType[key];
+  }
 
   if (storage) {
     try {
-      storage.setItem(SCORE_STORAGE_KEY, JSON.stringify(merged));
+      storage.setItem(SCORE_STORAGE_KEY, JSON.stringify({ scores, lifetimeKills }));
+      return { entry, scores, rank, lifetimeKills, persisted: true };
     } catch {
-      // Ignore quota errors gracefully
+      // A retry can save the same run because the write is atomic.
     }
   }
+  return { entry, ...existing, rank: null, persisted: false };
+}
 
-  return { entry, scores: merged, rank };
+export function clearScoreboard(storage: StorageLike | null = getDefaultStorage()): boolean {
+  if (!storage) return false;
+  try {
+    storage.removeItem(SCORE_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function resetScoresToDefault(storage: StorageLike | null = getDefaultStorage()): ScoreEntry[] {
-  if (storage) {
-    try {
-      storage.removeItem(SCORE_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-  return sortScores(SEEDED_SCORES);
+  clearScoreboard(storage);
+  return loadScores(storage);
 }
 
 export function aggregateLifetimeKills(entries: ScoreEntry[]): KillsByType {

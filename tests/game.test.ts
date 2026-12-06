@@ -10,6 +10,7 @@ import {
 import {
   aggregateLifetimeKills,
   computeAccuracy,
+  loadScoreboard,
   loadScores,
   resetScoresToDefault,
   sanitizeCallsign,
@@ -918,6 +919,7 @@ describe('Geeko Galaga — Score Dashboard Persistence & Sanitization', () => {
       storage,
     );
 
+    assert.equal(res.persisted, true);
     assert.equal(res.rank, 1);
     assert.equal(res.entry.callsign, 'ACE_PILOT');
 
@@ -967,7 +969,10 @@ describe('Geeko Galaga — Score Dashboard Persistence & Sanitization', () => {
       },
       storage,
     );
+    assert.equal(low.persisted, true);
     assert.equal(low.rank, null);
+    assert.equal(loadScoreboard(storage).lifetimeKills.k3s, 67);
+    assert.equal(loadScoreboard(storage).lifetimeKills.longhorn, 30);
 
     const reloaded = loadScores(storage);
     assert.equal(reloaded[0].callsign, 'ACE_PILOT');
@@ -976,7 +981,29 @@ describe('Geeko Galaga — Score Dashboard Persistence & Sanitization', () => {
 
     const reset = resetScoresToDefault(storage);
     assert.equal(reset.length, SEEDED_SCORES.length);
-    assert.equal(aggregateLifetimeKills(reset).longhorn, 0);
+    assert.equal(loadScoreboard(storage).lifetimeKills.longhorn, 0);
+  });
+
+  it('migrates legacy scores and keeps failed writes out of lifetime totals', () => {
+    const storage = createMemoryStorage();
+    const legacy = { ...SEEDED_SCORES[0], id: 'legacy', isSeeded: false };
+    storage.setItem('geeko_galaga_scores_v1', JSON.stringify([legacy, SEEDED_SCORES[1]]));
+    const { id, isSeeded, dateIso, ...run } = legacy;
+    const before = loadScoreboard(storage);
+    assert.deepEqual(before.lifetimeKills, legacy.killsByType);
+
+    const blockedStorage = {
+      ...storage,
+      setItem() { throw new Error('Storage write blocked'); },
+    };
+    const failed = saveScoreEntry(run, blockedStorage);
+    assert.equal(failed.persisted, false);
+    assert.equal(failed.rank, null);
+    assert.deepEqual(loadScoreboard(storage), before);
+
+    const retry = saveScoreEntry(run, storage);
+    assert.equal(retry.persisted, true);
+    assert.equal(loadScoreboard(storage).lifetimeKills.k3s, legacy.killsByType.k3s * 2);
   });
 });
 

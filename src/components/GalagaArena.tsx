@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -65,7 +65,7 @@ interface GalagaArenaProps {
     longhornsDefeated: number;
     killsByType: KillsByType;
     durationSeconds: number;
-  }) => { rank: number | null; id: string };
+  }) => { rank: number | null; id: string } | null;
   onOpenScores: (highlightId?: string) => void;
 }
 
@@ -121,6 +121,7 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
     pointerX: null,
   });
   const isActiveRef = useRef<boolean>(isActive);
+  const pausedPhaseRef = useRef<'PLAYING' | 'WAVE_CLEAR'>('PLAYING');
   const autoFireRef = useRef<boolean>(false);
   const touchDraggingRef = useRef<boolean>(false);
   const activeTouchIdRef = useRef<number | null>(null);
@@ -132,20 +133,25 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
   const [showTouchPad, setShowTouchPad] = useState(false);
   const [callsign, setCallsign] = useState('GEEKO');
   const [savedRun, setSavedRun] = useState<{ rank: number | null; id: string } | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
 
-  // Pause active run cleanly when user navigates to Scores / Dossier / Docs tab
-  useEffect(() => {
-    isActiveRef.current = isActive;
-    if (!isActive) {
-      inputRef.current = { left: false, right: false, fire: false, pointerX: null };
-      touchDraggingRef.current = false;
-      activeTouchIdRef.current = null;
-      if (stateRef.current.status === 'PLAYING') {
-        stateRef.current.status = 'PAUSED';
-        setHud(buildSnapshot(stateRef.current));
-      }
+  const pauseGame = useCallback(() => {
+    inputRef.current = { left: false, right: false, fire: false, pointerX: null };
+    touchDraggingRef.current = false;
+    activeTouchIdRef.current = null;
+
+    const state = stateRef.current;
+    if (state.status === 'PLAYING' || state.status === 'WAVE_CLEAR') {
+      pausedPhaseRef.current = state.status;
+      state.status = 'PAUSED';
+      setHud(buildSnapshot(state));
     }
-  }, [isActive]);
+  }, []);
+
+  useLayoutEffect(() => {
+    isActiveRef.current = isActive;
+    if (!isActive) pauseGame();
+  }, [isActive, pauseGame]);
 
   // Keep high score synced when leaderboard updates
   useEffect(() => {
@@ -164,20 +170,22 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
     stateRef.current = next;
     inputRef.current = { left: false, right: false, fire: false, pointerX: null };
     setSavedRun(null);
+    setSaveFailed(false);
+    canvasRef.current?.focus();
     setHud(buildSnapshot(next));
   }, [topHighScore]);
 
   const handleTogglePause = useCallback(() => {
     const s = stateRef.current;
-    if (s.status === 'PLAYING') {
-      s.status = 'PAUSED';
-      setHud(buildSnapshot(s));
-    } else if (s.status === 'PAUSED') {
+    if (s.status === 'PAUSED') {
       arcadeAudio.unlock();
-      s.status = 'PLAYING';
+      s.status = pausedPhaseRef.current;
+      canvasRef.current?.focus();
       setHud(buildSnapshot(s));
+    } else {
+      pauseGame();
     }
-  }, []);
+  }, [pauseGame]);
 
   const handleToggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -197,7 +205,9 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!isActiveRef.current || isTypingInInput(e.target)) return;
+      if (!isActiveRef.current || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingInInput(e.target)) return;
+      if (e.code === 'Space' && e.target instanceof Element &&
+          e.target.closest('button, a[href], select, summary, [role="button"]')) return;
 
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
@@ -217,10 +227,10 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
         }
       } else if (e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
-        handleTogglePause();
+        if (!e.repeat) handleTogglePause();
       } else if (e.code === 'KeyM') {
         e.preventDefault();
-        handleToggleMute();
+        if (!e.repeat) handleToggleMute();
       }
     };
 
@@ -234,36 +244,22 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
       }
     };
 
-    const onBlur = () => {
-      inputRef.current.left = false;
-      inputRef.current.right = false;
-      inputRef.current.fire = false;
-      inputRef.current.pointerX = null;
-      if (stateRef.current.status === 'PLAYING') {
-        stateRef.current.status = 'PAUSED';
-        setHud(buildSnapshot(stateRef.current));
-      }
-    };
-
     const onVisibility = () => {
-      if (document.hidden && stateRef.current.status === 'PLAYING') {
-        stateRef.current.status = 'PAUSED';
-        setHud(buildSnapshot(stateRef.current));
-      }
+      if (document.hidden) pauseGame();
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
+    window.addEventListener('blur', pauseGame);
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('blur', pauseGame);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [handleStartGame, handleToggleMute, handleTogglePause]);
+  }, [handleStartGame, handleToggleMute, handleTogglePause, pauseGame]);
 
   // Main 60 FPS Canvas animation loop
   useEffect(() => {
@@ -288,6 +284,9 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
     const tick = (now: number) => {
       const dt = (now - lastTime) / 1000;
       lastTime = now;
+
+      rafId = window.requestAnimationFrame(tick);
+      if (!isActiveRef.current || document.hidden) return;
 
       const s = stateRef.current;
       const effectiveInput: GameInput = {
@@ -321,8 +320,6 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
         prevWave = s.wave;
         setHud(buildSnapshot(s));
       }
-
-      rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
@@ -375,7 +372,8 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
       killsByType: hud.killsByType,
       durationSeconds: Math.round(hud.elapsedSeconds),
     });
-    setSavedRun(result);
+    setSaveFailed(result === null);
+    if (result) setSavedRun(result);
   };
 
   const totalRemaining = ENEMY_ORDER.reduce((sum, t) => sum + hud.remainingByType[t], 0);
@@ -461,7 +459,7 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
                   {muted ? <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
                 </button>
 
-                {(hud.status === 'PLAYING' || hud.status === 'PAUSED') && (
+                {(hud.status === 'PLAYING' || hud.status === 'WAVE_CLEAR' || hud.status === 'PAUSED') && (
                   <button
                     type="button"
                     onClick={handleTogglePause}
@@ -517,6 +515,7 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
               <div className="relative w-[min(100cqw,calc(100cqh*540/760))] h-[min(100cqh,calc(100cqw*760/540))]">
                 <canvas
                   ref={canvasRef}
+                  tabIndex={0}
                   onPointerDown={handleCanvasPointerDown}
                   onPointerMove={handleCanvasPointerMove}
                   onPointerUp={handleCanvasPointerUp}
@@ -686,6 +685,7 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
                           Save
                         </button>
                       </div>
+                      {saveFailed && <p role="alert" className="text-xs text-red-300">Could not save your score. Try again.</p>}
                     </form>
                   ) : (
                     <div className="mt-4 w-full max-w-xs border-2 border-[#30BA78] bg-[#0A1F17] px-4 py-2.5 font-mono text-xs text-[#90EBCD]">
@@ -694,7 +694,7 @@ export const GalagaArena: React.FC<GalagaArenaProps> = ({
                           Score saved! Ranked <strong className="text-[#FFD700]">#{savedRun.rank}</strong> on the cabinet.
                         </>
                       ) : (
-                        <>Score saved! Keep pushing for the Top 15.</>
+                        <>Run saved to your lifetime stats. Keep pushing for the Top 15.</>
                       )}
                     </div>
                   )}

@@ -1,8 +1,5 @@
 import React from 'react';
 
-export const GAME_EMBLEM_SRC = '/src/assets/images/geeko_galaga_emblem_1796556965168.jpg';
-export const SPACE_BACKDROP_SRC = '/src/assets/images/geeko_space_backdrop_1796556964984.jpg';
-
 interface GameLogoProps {
   variant?: 'header' | 'hero' | 'spotlight' | 'compact';
   className?: string;
