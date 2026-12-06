@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Press Start 2P', 'JetBrains Mono', monospace;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html,
+  body {
+    font-family: var(--font-body);
+    background-color: #05060B;
+    color: #E9F3EE;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .font-arcade {
+    font-family: var(--font-display);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Authentic 1980s Arcade Cabinet Panel Styling */
+.retro-panel {
+  background-color: #090D16;
+  border: 2px solid #24473E;
+  box-shadow:
+    inset 0 0 0 1px rgba(48, 186, 120, 0.14),
+    4px 4px 0 0 #020306;
+}
+
+.retro-cabinet-bezel {
+  background-color: #0B101B;
+  border: 3px solid #2D5A4E;
+  box-shadow:
+    inset 0 0 0 2px #05070C,
+    0 0 0 2px #05070C,
+    0 0 36px rgba(48, 186, 120, 0.14),
+    6px 6px 0 0 #020306;
+}
+
+/* Authentic 8-bit Pixel-Stepped Arcade Crest Frame (notched pixel corners, zero smooth borders) */
+.pixel-logo-frame {
+  position: relative;
+  background-color: #050812;
+  image-rendering: pixelated;
+  box-shadow:
+    inset 0 0 0 3px #0E2B22,
+    0 -3px 0 0 #30BA78,
+    0 3px 0 0 #30BA78,
+    -3px 0 0 0 #30BA78,
+    3px 0 0 0 #30BA78,
+    0 -6px 0 0 #05060B,
+    0 6px 0 0 #05060B,
+    -6px 0 0 0 #05060B,
+    6px 0 0 0 #05060B,
+    -3px -3px 0 0 #FFD700,
+    3px -3px 0 0 #FFD700,
+    -3px 3px 0 0 #FFD700,
+    3px 3px 0 0 #FFD700,
+    0 -9px 0 0 #FFD700,
+    0 9px 0 0 #FFD700,
+    -9px 0 0 0 #FFD700,
+    9px 0 0 0 #FFD700,
+    6px 9px 0 0 #020306,
+    9px 6px 0 0 #020306;
+}
+
+.pixel-logo-frame-sm {
+  position: relative;
+  background-color: #050812;
+  image-rendering: pixelated;
+  box-shadow:
+    0 -2px 0 0 #30BA78,
+    0 2px 0 0 #30BA78,
+    -2px 0 0 0 #30BA78,
+    2px 0 0 0 #30BA78,
+    -2px -2px 0 0 #FFD700,
+    2px -2px 0 0 #FFD700,
+    -2px 2px 0 0 #FFD700,
+    2px 2px 0 0 #FFD700,
+    3px 3px 0 0 #020306;
+}
+
+/* Tactile Coin-Op Arcade Pushbutton */
+.retro-btn-primary {
+  background-color: #30BA78;
+  color: #040B08;
+  border: 2px solid #90EBCD;
+  border-bottom-width: 4px;
+  border-bottom-color: #156640;
+  box-shadow: 0 3px 0 0 #020306;
+  transition: transform 80ms ease, background-color 120ms ease;
+}
+
+.retro-btn-primary:hover {
+  background-color: #42D38E;
+}
+
+.retro-btn-primary:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+  box-shadow: 0 1px 0 0 #020306;
+}
+
+.retro-btn-secondary {
+  background-color: #0E1522;
+  color: #E9F3EE;
+  border: 2px solid #2A4D44;
+  border-bottom-width: 4px;
+  border-bottom-color: #132521;
+  box-shadow: 0 3px 0 0 #020306;
+  transition: transform 80ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.retro-btn-secondary:hover {
+  border-color: #30BA78;
+  background-color: #132030;
+}
+
+.retro-btn-secondary:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+  box-shadow: 0 1px 0 0 #020306;
+}
+
+/* Subtle CRT Scanline & Aperture Grille Overlay for the Arcade Screen */
+.crt-scanlines {
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.24) 3px,
+      rgba(0, 0, 0, 0.24) 4px
+    ),
+    radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0) 62%,
+      rgba(0, 0, 0, 0.48) 100%
+    );
+}
+
+/* Subtle Retro Arcade Floor Grid Backdrop */
+.retro-bg-grid {
+  background-image:
+    linear-gradient(rgba(48, 186, 120, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(48, 186, 120, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Classic Arcade Blink for "INSERT COIN / PRESS START" prompt */
+@keyframes arcade-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.28; }
+}
+
+.animate-arcade-blink {
+  animation: arcade-blink 1.1s steps(2, start) infinite;
+}
+
+/* Prevent unintended selection or scroll bounce on touch controls */
+.touch-game-zone {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

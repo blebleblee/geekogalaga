@@ -1,0 +1,6 @@
+{
+  "name": "Geeko Galaga",
+  "description": "Retro arcade space shooter where a SUSE-inspired Geeko starfighter battles Kubernetes and cloud-native product bugs, culminating in Longhorn boss raids. Includes score dashboard and iPhone/Android local install support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
